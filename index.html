@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gym Member Tracker</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="logo">🏋️</div>
+    <div>
+      <h1>Gym Member Tracker</h1>
+      <p class="tagline">Members, plans, expiry dates and daily check-ins in one place.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats" aria-label="Member summary">
+    <div class="stat"><span class="stat-num" id="statTotal">0</span><span class="stat-label">Total members</span></div>
+    <div class="stat"><span class="stat-num ok" id="statActive">0</span><span class="stat-label">Active</span></div>
+    <div class="stat"><span class="stat-num warn" id="statExpiring">0</span><span class="stat-label">Expiring in 7 days</span></div>
+    <div class="stat"><span class="stat-num bad" id="statExpired">0</span><span class="stat-label">Expired</span></div>
+    <div class="stat"><span class="stat-num ok" id="statCheckedIn">0</span><span class="stat-label">Checked in today</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Today's attendance <span class="card-sub" id="attendanceDate"></span></h2>
+    <p class="attendance-status" id="attendanceStatus" role="status"></p>
+    <p class="empty" id="attendanceEmpty">No check-ins yet today. Use <strong>Check in</strong> next to a member below.</p>
+    <div id="attendanceList"></div>
+  </section>
+
+  <section class="card">
+    <h2>Add member</h2>
+    <form id="memberForm" novalidate>
+      <div class="grid">
+        <label>Full name
+          <input id="memberName" type="text" placeholder="e.g. Ahmed Raza" autocomplete="name" maxlength="60">
+        </label>
+        <label>Phone
+          <input id="memberPhone" type="tel" placeholder="e.g. 0300 1234567" autocomplete="tel" inputmode="tel" maxlength="20" aria-describedby="phoneHint">
+          <span class="hint" id="phoneHint">Optional — 7 to 15 digits, spaces and + are fine.</span>
+        </label>
+        <label>Membership plan
+          <select id="memberPlan">
+            <option value="monthly">Monthly — 1 month</option>
+            <option value="quarterly">Quarterly — 3 months</option>
+            <option value="halfYearly">Half yearly — 6 months</option>
+            <option value="yearly">Yearly — 12 months</option>
+          </select>
+        </label>
+        <label>Start date
+          <input id="memberStart" type="date">
+        </label>
+      </div>
+      <p class="expiry-preview" id="expiryPreview"></p>
+      <p class="form-error" id="formError" role="alert" hidden></p>
+      <p class="form-success" id="formSuccess" role="status" hidden></p>
+      <button type="submit" class="btn-primary">Add member</button>
+    </form>
+  </section>
+
+  <section class="card" id="editCard" hidden>
+    <h2>Edit member</h2>
+    <form id="editForm" novalidate>
+      <div class="grid">
+        <label>Full name
+          <input id="editName" type="text" autocomplete="name" maxlength="60">
+        </label>
+        <label>Phone
+          <input id="editPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" aria-describedby="editPhoneHint">
+          <span class="hint" id="editPhoneHint">Optional — 7 to 15 digits, spaces and + are fine.</span>
+        </label>
+        <label>Membership plan
+          <select id="editPlan">
+            <option value="monthly">Monthly — 1 month</option>
+            <option value="quarterly">Quarterly — 3 months</option>
+            <option value="halfYearly">Half yearly — 6 months</option>
+            <option value="yearly">Yearly — 12 months</option>
+          </select>
+        </label>
+        <label>Start date
+          <input id="editStart" type="date">
+        </label>
+      </div>
+      <p class="expiry-preview" id="editPreview"></p>
+      <p class="form-error" id="editError" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary btn-inline">Save changes</button>
+        <button type="button" class="btn-cancel" id="editCancel">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Members</h2>
+    <div class="member-tools">
+      <input id="memberSearch" type="search" placeholder="Search by name or phone…" aria-label="Search members by name or phone">
+      <select id="statusFilter" aria-label="Filter members by status">
+        <option value="all">All members</option>
+        <option value="active">Active</option>
+        <option value="expiring">Expiring in 7 days</option>
+        <option value="expired">Expired</option>
+        <option value="checkedIn">Checked in today</option>
+      </select>
+      <button type="button" class="btn-cancel" id="clearFilters" hidden>Clear</button>
+    </div>
+    <p class="result-count" id="resultCount" role="status"></p>
+    <p class="empty" id="emptyState">No members yet. Add your first member above.</p>
+    <p class="empty" id="noMatches" hidden>No members match that search. Try a different name, phone or filter.</p>
+    <div id="memberList"></div>
+  </section>
+</main>
+
+<footer class="wrap footer">Week 4 project · Day 5 — UI polish, mobile &amp; validation</footer>
+<script src="app.js"></script>
+</body>
+</html>
