@@ -151,6 +151,14 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 }
 .btn-cancel:hover, .btn-edit:hover { color: var(--accent-dark); border-color: var(--accent); }
 .form-actions .btn-cancel { margin-top: 14px; }
+.demo-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.btn-demo {
+  background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+  padding: 10px 18px; font: inherit; font-weight: 700;
+  min-height: 44px; cursor: pointer;
+}
+.btn-demo:hover { background: var(--accent-dark); }
+.badge.demo { background: #ecfccb; color: var(--accent-dark); margin-left: 8px; vertical-align: 2px; }
 .footer { color: var(--muted); font-size: 13px; padding: 8px 16px 28px; text-align: center; }
 button { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 button:active { transform: translateY(1px); }
@@ -186,6 +194,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   }
   .attendance-row .btn-undo { flex: 1 1 100%; }
   .form-actions .btn-primary, .form-actions .btn-cancel { flex: 1 1 0; }
+  .demo-actions .btn-demo, .demo-actions .btn-cancel { flex: 1 1 0; }
   .member-tools { flex-direction: column; }
   .member-tools select, .member-tools .btn-cancel { flex: 1 1 auto; width: 100%; }
   .topbar h1 { font-size: 21px; }

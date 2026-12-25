@@ -1,12 +1,14 @@
 "use strict";
 
-/* Gym Member Tracker — Week 4, Day 1 + Day 2 + Day 3 + Day 4 + Day 5
+/* Gym Member Tracker — Week 4, Day 1 + Day 2 + Day 3 + Day 4 + Day 5 + Day 6
    Day 1: add member form + member list (saved in localStorage).
    Day 2: membership plans, expiry dates, active / expiring / expired status.
    Day 3: attendance check-in (one per member per day) + today's attendance.
    Day 4: search + status filter, edit a member (renew by moving the start date).
    Day 5: stronger validation (names, phone digits, start dates, duplicates),
-          success line, aria-invalid on bad fields. Mobile CSS in styles.css. */
+          success line, aria-invalid on bad fields. Mobile CSS in styles.css.
+   Day 6: demo data — sample members + today's check-ins, load/clear without
+          touching real members. */
 
 var STORAGE_KEY = "gym-members-v1";
 var ATTENDANCE_KEY = "gym-attendance-v1";
@@ -39,6 +41,13 @@ function toDateString(d) {
 
 function todayString() {
   return toDateString(new Date());
+}
+
+function addDays(dateStr, days) {
+  var d = parseDate(dateStr);
+  if (!d) return null;
+  d.setDate(d.getDate() + days);
+  return toDateString(d);
 }
 
 /* Expiry = start + plan months, minus one day, so a monthly plan
@@ -214,13 +223,15 @@ function filterMembers(members, query, filter, today, attendance) {
 function updateMember(members, id, changes) {
   return members.map(function (member) {
     if (member.id !== id) return member;
-    return {
+    var updated = {
       id: member.id,
       name: changes.name,
       phone: changes.phone,
       plan: changes.plan,
       startDate: changes.startDate
     };
+    if (member.demo) updated.demo = true;
+    return updated;
   });
 }
 
@@ -228,6 +239,83 @@ function initials(name) {
   var words = String(name || "").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return "?";
   return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
+}
+
+/* ---------- demo data (Day 6) ---------- */
+
+/* Sample members with start dates relative to today, so the demo always
+   shows the same mix whenever it is loaded: 4 active, 2 expiring within
+   a week, 2 expired, across all four plans. Offsets keep a safe margin
+   from the status boundaries whatever the month length. Three of them
+   are already checked in today. Everything is tagged demo: true. */
+function buildDemoData(today) {
+  var specs = [
+    { id: "demo-1", name: "Ahmed Raza",   phone: "0300 1112233", plan: "monthly",    startOffset: -10,  checkIn: "06:30" },
+    { id: "demo-2", name: "Fatima Noor",  phone: "0321 2223344", plan: "quarterly",  startOffset: -75,  checkIn: "07:15" },
+    { id: "demo-3", name: "Bilal Hussain", phone: "0333 3334455", plan: "monthly",   startOffset: -24 },
+    { id: "demo-4", name: "Ayesha Khan",  phone: "0345 4445566", plan: "yearly",     startOffset: -200 },
+    { id: "demo-5", name: "Usman Tariq",  phone: "0301 5556677", plan: "monthly",    startOffset: -40 },
+    { id: "demo-6", name: "Zainab Ali",   phone: "0322 6667788", plan: "halfYearly", startOffset: -170, checkIn: "08:05" },
+    { id: "demo-7", name: "Hassan Sheikh", phone: "0334 7778899", plan: "quarterly", startOffset: -100 },
+    { id: "demo-8", name: "Maryam Iqbal", phone: "0302 8889900", plan: "monthly",    startOffset: -27 }
+  ];
+  var demoMembers = specs.map(function (spec) {
+    return {
+      id: spec.id,
+      name: spec.name,
+      phone: spec.phone,
+      plan: spec.plan,
+      startDate: addDays(today, spec.startOffset),
+      demo: true
+    };
+  });
+  var demoAttendance = specs.filter(function (spec) { return spec.checkIn; })
+    .map(function (spec) {
+      return {
+        id: spec.id + "-checkin",
+        memberId: spec.id,
+        date: today,
+        time: spec.checkIn,
+        demo: true
+      };
+    });
+  return { members: demoMembers, attendance: demoAttendance };
+}
+
+/* Removes only demo members and their check-ins; real data is kept. */
+function clearDemoData(members, attendance) {
+  var demoIds = {};
+  members.forEach(function (m) { if (m.demo) demoIds[m.id] = true; });
+  return {
+    members: members.filter(function (m) { return !m.demo; }),
+    attendance: attendance.filter(function (a) {
+      return !a.demo && !demoIds[a.memberId];
+    }),
+    removed: Object.keys(demoIds).length
+  };
+}
+
+/* Loading replaces any previous demo instead of duplicating it, and a
+   sample is skipped when a real member already has that name + phone.
+   Returns the new lists plus how many samples were added/skipped. */
+function loadDemoData(members, attendance, today) {
+  var cleared = clearDemoData(members, attendance);
+  var demo = buildDemoData(today);
+  var added = demo.members.filter(function (sample) {
+    return !findDuplicateMember(cleared.members, sample.name, sample.phone, null);
+  });
+  var addedIds = {};
+  added.forEach(function (m) { addedIds[m.id] = true; });
+  var addedCheckIns = demo.attendance.filter(function (a) {
+    return addedIds[a.memberId];
+  });
+  return {
+    members: cleared.members.concat(added),
+    attendance: cleared.attendance.concat(addedCheckIns),
+    added: added.length,
+    skipped: demo.members.length - added.length,
+    checkIns: addedCheckIns.length
+  };
 }
 
 /* ---------- storage ---------- */
@@ -295,6 +383,7 @@ function init() {
   var editStart = document.getElementById("editStart");
   var editPreview = document.getElementById("editPreview");
   var editError = document.getElementById("editError");
+  var demoStatus = document.getElementById("demoStatus");
 
   var members = loadMembers();
   var attendance = loadAttendance();
@@ -392,7 +481,8 @@ function init() {
         : '<button type="button" class="btn-checkin" data-checkin="' + member.id + '">Check in</button>';
       return '<div class="member-row">' +
         '<div class="avatar">' + escapeHtml(initials(member.name)) + "</div>" +
-        '<div class="member-main"><div class="member-name">' + escapeHtml(member.name) + "</div>" +
+        '<div class="member-main"><div class="member-name">' + escapeHtml(member.name) +
+        (member.demo ? '<span class="badge demo">Demo</span>' : "") + "</div>" +
         '<div class="member-meta">' + meta + "</div></div>" +
         '<span class="badge ' + status.key + '">' + status.label + "</span>" +
         checkinBtn +
@@ -451,6 +541,34 @@ function init() {
     searchInput.focus();
   });
   document.getElementById("editCancel").addEventListener("click", closeEdit);
+
+  document.getElementById("loadDemo").addEventListener("click", function () {
+    var result = loadDemoData(members, attendance, todayString());
+    members = result.members;
+    attendance = result.attendance;
+    saveMembers(members);
+    saveAttendance(attendance);
+    if (editingId && !members.some(function (m) { return m.id === editingId; })) closeEdit();
+    demoStatus.textContent = "Demo data loaded: " + result.added + " sample members" +
+      (result.skipped ? " (" + result.skipped + " skipped — already in your list)" : "") +
+      ", " + result.checkIns + " checked in today. Clear it any time — your own members stay.";
+    render();
+  });
+
+  document.getElementById("clearDemo").addEventListener("click", function () {
+    var result = clearDemoData(members, attendance);
+    if (!result.removed) {
+      demoStatus.textContent = "No demo data to clear.";
+      return;
+    }
+    members = result.members;
+    attendance = result.attendance;
+    saveMembers(members);
+    saveAttendance(attendance);
+    if (editingId && !members.some(function (m) { return m.id === editingId; })) closeEdit();
+    demoStatus.textContent = "Demo data cleared. Your own members are untouched.";
+    render();
+  });
 
   editForm.addEventListener("submit", function (event) {
     event.preventDefault();
@@ -597,6 +715,10 @@ if (typeof module !== "undefined" && module.exports) {
     findDuplicateMember: findDuplicateMember,
     memberMatchesSearch: memberMatchesSearch,
     filterMembers: filterMembers,
-    updateMember: updateMember
+    updateMember: updateMember,
+    addDays: addDays,
+    buildDemoData: buildDemoData,
+    loadDemoData: loadDemoData,
+    clearDemoData: clearDemoData
   };
 }

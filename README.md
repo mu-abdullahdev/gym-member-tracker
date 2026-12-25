@@ -9,7 +9,17 @@ with clear validation so bad details are caught before saving.
 Plain HTML, CSS and JavaScript — open `index.html` in a
 browser and it works. Members and attendance are saved in the browser (localStorage).
 
-## Features so far
+## Try the demo
+
+Open `index.html` and click **Load demo data**. Eight sample members
+appear — active, expiring within a week, and expired, across all four
+plans — with three of them already checked in today, so every part of
+the app has something to show. Sample members carry a **Demo** badge.
+**Clear demo data** removes only the samples and their check-ins;
+members you added yourself are never touched. Loading the demo again
+replaces the samples instead of duplicating them.
+
+## Features
 
 - Add a member with name, phone, plan and start date
 - Plans: Monthly (1 month), Quarterly (3), Half yearly (6), Yearly (12)
@@ -28,10 +38,12 @@ browser and it works. Members and attendance are saved in the browser (localStor
   of 7–15 digits, sensible start dates, and duplicate members blocked
 - Mobile-friendly layout: full-width tap targets, stacked member actions,
   16px inputs so phones do not zoom in
+- One-click demo data (8 sample members + today's check-ins) that loads
+  and clears without touching your real members
 
 ## How to use
 
-1. Open `index.html`.
+1. Open `index.html` (or click **Load demo data** first to look around).
 2. Fill in the member's name, phone, plan and start date — the expiry
    preview updates as you choose.
 3. Click **Add member**. The list and summary counts update immediately.
@@ -48,7 +60,7 @@ browser and it works. Members and attendance are saved in the browser (localStor
 - [x] Day 3 — Attendance check-in, today's attendance
 - [x] Day 4 — Search + filter members, edit member
 - [x] Day 5 — UI polish, mobile responsive, validation
-- [ ] Day 6 — Demo data, final README
+- [x] Day 6 — Demo data, final README
 - [ ] Day 7 — Final test, fix bugs, mark complete
 
 ## Project structure
@@ -56,4 +68,4 @@ browser and it works. Members and attendance are saved in the browser (localStor
 - `index.html` — page layout
 - `styles.css` — styling
 - `app.js` — plans, expiry/status logic, member list, attendance,
-  search/filter, editing, localStorage
+  search/filter, editing, demo data, localStorage
