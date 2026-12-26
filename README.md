@@ -24,14 +24,16 @@ replaces the samples instead of duplicating them.
 - Add a member with name, phone, plan and start date
 - Plans: Monthly (1 month), Quarterly (3), Half yearly (6), Yearly (12)
 - Expiry date worked out automatically, with a live preview before saving
-- Status badges: **Active**, **Expires in N days** (7 days or less), **Expired**
+- Status badges: **Active**, **Expires in N days** (7 days or less), **Expired**,
+  and **Starts <date>** for a membership that has not begun yet (check-in
+  opens on its start date)
 - Summary counts: total, active, expiring soon, expired, checked in today
 - Daily attendance check-in — one check-in per member per day, with the
   check-in time; expired members are blocked until they renew
 - Today's attendance list in time order, with Undo for a mistaken check-in
 - Members listed soonest-expiring first; remove a member in one click
 - Search members by name or phone, and filter by status — Active,
-  Expiring in 7 days, Expired, or Checked in today — with a result count
+  Expiring in 7 days, Expired, Not started yet, or Checked in today — with a result count
 - Edit any member (name, phone, plan, start date) with a live expiry
   preview; attendance history is kept when a member is edited or renewed
 - Validation with inline errors: real names (no numbers), phone numbers
@@ -61,7 +63,13 @@ replaces the samples instead of duplicating them.
 - [x] Day 4 — Search + filter members, edit member
 - [x] Day 5 — UI polish, mobile responsive, validation
 - [x] Day 6 — Demo data, final README
-- [ ] Day 7 — Final test, fix bugs, mark complete
+- [x] Day 7 — Final test, fix bugs, mark complete
+
+Week 4 complete. The final test fixed three things: a membership starting
+in the future could check in before it began, corrupt saved data (missing
+or unsafe ids, impossible times like 99:99, duplicate same-day check-ins)
+is now cleaned on load, and member names in any language are accepted,
+not just A–Z.
 
 ## Project structure
 

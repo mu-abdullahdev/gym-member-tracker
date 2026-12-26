@@ -1,6 +1,6 @@
 "use strict";
 
-/* Gym Member Tracker — Week 4, Day 1 + Day 2 + Day 3 + Day 4 + Day 5 + Day 6
+/* Gym Member Tracker — Week 4, Day 1 + Day 2 + Day 3 + Day 4 + Day 5 + Day 6 + Day 7
    Day 1: add member form + member list (saved in localStorage).
    Day 2: membership plans, expiry dates, active / expiring / expired status.
    Day 3: attendance check-in (one per member per day) + today's attendance.
@@ -8,7 +8,10 @@
    Day 5: stronger validation (names, phone digits, start dates, duplicates),
           success line, aria-invalid on bad fields. Mobile CSS in styles.css.
    Day 6: demo data — sample members + today's check-ins, load/clear without
-          touching real members. */
+          touching real members.
+   Day 7: final test fixes — a membership that has not started yet cannot
+          check in, corrupt saved data is cleaned on load, and names in any
+          language (not just A-Z) are accepted. Week 4 complete. */
 
 var STORAGE_KEY = "gym-members-v1";
 var ATTENDANCE_KEY = "gym-attendance-v1";
@@ -78,7 +81,12 @@ function daysBetween(fromStr, toStr) {
 function memberStatus(member, onStr) {
   var expiry = expiryDate(member.startDate, member.plan);
   if (!expiry) return { key: "expired", label: "Expired", expiry: null, daysLeft: null };
-  var daysLeft = daysBetween(onStr || todayString(), expiry);
+  var on = onStr || todayString();
+  if (daysBetween(on, member.startDate) > 0) {
+    return { key: "upcoming", label: "Starts " + formatDate(member.startDate),
+             expiry: expiry, daysLeft: daysBetween(on, expiry) };
+  }
+  var daysLeft = daysBetween(on, expiry);
   if (daysLeft < 0) return { key: "expired", label: "Expired", expiry: expiry, daysLeft: daysLeft };
   if (daysLeft <= 7) {
     return {
@@ -117,6 +125,8 @@ function formatTime(time) {
   var parts = String(time || "").split(":");
   if (parts.length !== 2) return time || "";
   var h = Number(parts[0]);
+  var mins = Number(parts[1]);
+  if (!(h >= 0 && h <= 23) || !(mins >= 0 && mins <= 59)) return time || "";
   var suffix = h >= 12 ? "PM" : "AM";
   var hour12 = h % 12 === 0 ? 12 : h % 12;
   return hour12 + ":" + parts[1] + " " + suffix;
@@ -153,10 +163,10 @@ function checkIn(attendance, memberId, dateStr, timeStr, id) {
    no more than a year ahead (future starts are allowed). */
 function validateMemberInput(name, phone, startDate, today) {
   var cleanName = String(name || "").trim();
-  if (cleanName.length < 2 || (cleanName.match(/[A-Za-z]/g) || []).length < 2) {
+  if (cleanName.length < 2 || (cleanName.match(/\p{L}/gu) || []).length < 2) {
     return { message: "Please enter the member's full name.", field: "name" };
   }
-  if (/\d/.test(cleanName)) {
+  if (/\p{Nd}/u.test(cleanName)) {
     return { message: "Names do not have numbers — please check the member's name.", field: "name" };
   }
   if (phone) {
@@ -208,7 +218,7 @@ function memberMatchesSearch(member, query) {
   return queryDigits.length >= 3 && phoneDigits.indexOf(queryDigits) !== -1;
 }
 
-/* filter: "all" | "active" | "expiring" | "expired" | "checkedIn" */
+/* filter: "all" | "active" | "expiring" | "expired" | "upcoming" | "checkedIn" */
 function filterMembers(members, query, filter, today, attendance) {
   return members.filter(function (member) {
     if (!memberMatchesSearch(member, query)) return false;
@@ -320,14 +330,36 @@ function loadDemoData(members, attendance, today) {
 
 /* ---------- storage ---------- */
 
+/* Saved data can be old or hand-edited, so clean it on load: a member
+   needs a safe unique id (ids go into button attributes), a real name, a
+   known plan and a real start date. Anything else is dropped instead of
+   rendering broken rows or letting one Remove delete several members. */
+function cleanMembers(list) {
+  if (!Array.isArray(list)) return [];
+  var seen = {};
+  var cleaned = [];
+  list.forEach(function (m) {
+    if (!m || typeof m.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(m.id) ||
+        seen[m.id] || typeof m.name !== "string" || !m.name.trim() ||
+        !PLANS[m.plan] || !parseDate(m.startDate)) return;
+    seen[m.id] = true;
+    var member = {
+      id: m.id,
+      name: m.name.trim(),
+      phone: typeof m.phone === "string" ? m.phone : "",
+      plan: m.plan,
+      startDate: m.startDate
+    };
+    if (m.demo) member.demo = true;
+    cleaned.push(member);
+  });
+  return cleaned;
+}
+
 function loadMembers() {
   try {
     var raw = localStorage.getItem(STORAGE_KEY);
-    var list = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(list)) return [];
-    return list.filter(function (m) {
-      return m && typeof m.name === "string" && PLANS[m.plan] && parseDate(m.startDate);
-    });
+    return cleanMembers(raw ? JSON.parse(raw) : []);
   } catch (e) {
     return [];
   }
@@ -337,14 +369,34 @@ function saveMembers(members) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(members)); } catch (e) { /* storage full/blocked */ }
 }
 
+/* Same cleaning for attendance: safe unique ids, a real date, a real
+   time of day (not 99:99), and at most one check-in per member per day,
+   so a corrupt save cannot inflate today's count. */
+function cleanAttendance(list) {
+  if (!Array.isArray(list)) return [];
+  var seenIds = {};
+  var seenDays = {};
+  var cleaned = [];
+  list.forEach(function (a) {
+    if (!a || typeof a.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(a.id) ||
+        seenIds[a.id] || typeof a.memberId !== "string" ||
+        !/^[A-Za-z0-9_-]+$/.test(a.memberId) || !parseDate(a.date) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time || "")) return;
+    var dayKey = a.memberId + "|" + a.date;
+    if (seenDays[dayKey]) return;
+    seenIds[a.id] = true;
+    seenDays[dayKey] = true;
+    var entry = { id: a.id, memberId: a.memberId, date: a.date, time: a.time };
+    if (a.demo) entry.demo = true;
+    cleaned.push(entry);
+  });
+  return cleaned;
+}
+
 function loadAttendance() {
   try {
     var raw = localStorage.getItem(ATTENDANCE_KEY);
-    var list = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(list)) return [];
-    return list.filter(function (a) {
-      return a && a.memberId && parseDate(a.date) && /^\d{2}:\d{2}$/.test(a.time || "");
-    });
+    return cleanAttendance(raw ? JSON.parse(raw) : []);
   } catch (e) {
     return [];
   }
@@ -452,7 +504,7 @@ function init() {
   function render() {
     var today = todayString();
     /* Summary counts always cover every member, not just the filtered list. */
-    var counts = { total: members.length, active: 0, expiring: 0, expired: 0 };
+    var counts = { total: members.length, active: 0, expiring: 0, expired: 0, upcoming: 0 };
     members.forEach(function (member) {
       counts[memberStatus(member, today).key] += 1;
     });
@@ -478,7 +530,7 @@ function init() {
       var checkedIn = hasCheckedIn(attendance, member.id, today);
       var checkinBtn = checkedIn
         ? '<button type="button" class="btn-checkin" disabled>Checked in ✓</button>'
-        : '<button type="button" class="btn-checkin" data-checkin="' + member.id + '">Check in</button>';
+        : '<button type="button" class="btn-checkin" data-checkin="' + escapeHtml(member.id) + '">Check in</button>';
       return '<div class="member-row">' +
         '<div class="avatar">' + escapeHtml(initials(member.name)) + "</div>" +
         '<div class="member-main"><div class="member-name">' + escapeHtml(member.name) +
@@ -486,8 +538,8 @@ function init() {
         '<div class="member-meta">' + meta + "</div></div>" +
         '<span class="badge ' + status.key + '">' + status.label + "</span>" +
         checkinBtn +
-        '<button type="button" class="btn-edit" data-edit="' + member.id + '">Edit</button>' +
-        '<button type="button" class="btn-remove" data-remove="' + member.id + '">Remove</button>' +
+        '<button type="button" class="btn-edit" data-edit="' + escapeHtml(member.id) + '">Edit</button>' +
+        '<button type="button" class="btn-remove" data-remove="' + escapeHtml(member.id) + '">Remove</button>' +
         "</div>";
     }).join("");
 
@@ -515,7 +567,7 @@ function init() {
         '<div class="member-main"><div class="member-name">' + escapeHtml(member.name) + "</div>" +
         '<div class="member-meta">' + PLANS[member.plan].label + " plan</div></div>" +
         '<span class="attendance-time">' + formatTime(entry.time) + "</span>" +
-        '<button type="button" class="btn-undo" data-undo="' + entry.id + '">Undo</button>' +
+        '<button type="button" class="btn-undo" data-undo="' + escapeHtml(entry.id) + '">Undo</button>' +
         "</div>";
     }).join("");
   }
@@ -646,6 +698,11 @@ function init() {
     if (checkinId) {
       var member = members.filter(function (m) { return m.id === checkinId; })[0];
       if (!member) return;
+      if (memberStatus(member, todayString()).key === "upcoming") {
+        setAttendanceStatus(member.name + "'s membership starts on " +
+          formatDate(member.startDate) + " — check-in opens that day.", true);
+        return;
+      }
       if (memberStatus(member, todayString()).key === "expired") {
         setAttendanceStatus(member.name + "'s membership expired on " +
           formatDate(memberStatus(member, todayString()).expiry) +
@@ -719,6 +776,8 @@ if (typeof module !== "undefined" && module.exports) {
     addDays: addDays,
     buildDemoData: buildDemoData,
     loadDemoData: loadDemoData,
-    clearDemoData: clearDemoData
+    clearDemoData: clearDemoData,
+    cleanMembers: cleanMembers,
+    cleanAttendance: cleanAttendance
   };
 }

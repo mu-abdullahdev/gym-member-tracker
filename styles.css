@@ -110,6 +110,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .badge.active { background: #dcfce7; color: var(--ok); }
 .badge.expiring { background: #fef3c7; color: var(--warn); }
 .badge.expired { background: #fee2e2; color: var(--bad); }
+.badge.upcoming { background: #e0e7ff; color: #3730a3; }
 .btn-remove {
   background: none; border: 1px solid var(--border); border-radius: 8px;
   padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer;
